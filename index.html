@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>NextGram</title>
+<meta name="claude:search" content="Мессенджер в стиле Telegram: список чатов, общий чат и личные переписки между людьми, поиск по чатам и по тексту сообщений. Сообщения приходят в реальном времени всем, у кого открыта страница. Тёмная и светлая тема, удобно пользоваться с телефона. Похож на Telegram, WhatsApp, групповой чат.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#eef2f5;--panel:#fff;--text:#111827;--muted:#6b7a8a;--line:#e1e6eb;--accent:#2aabee;--in:#fff;--out:#d4f1ff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1621;--panel:#17212b;--text:#eef2f6;--muted:#7f91a4;--line:#0b121a;--in:#182533;--out:#2b5278;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1621;--panel:#17212b;--text:#eef2f6;--muted:#7f91a4;--line:#0b121a;--in:#182533;--out:#2b5278;color-scheme:dark}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%;margin:0}
+html{background:var(--panel);scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+#app{position:relative;height:100%;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.pane{position:absolute;inset:0;display:flex;flex-direction:column;min-height:0;background:var(--bg)}
+#list{background:var(--panel)}
+#chat{transform:translateX(100%);transition:transform .2s ease}
+#app.open #chat{transform:none}
+header{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
+header h1{font-size:19px;margin:0;flex:1}
+.icon{background:none;border:0;font-size:22px;line-height:1;padding:6px 10px;border-radius:10px;cursor:pointer;color:var(--accent)}
+.icon:hover{background:var(--bg)}
+#title{font-weight:600}
+#sub{font-size:12px;color:var(--muted)}
+#status{background:#fff3cd;color:#5c4400;font-size:13px;padding:6px 12px;flex:none}
+.search{padding:8px 12px;flex:none}
+.search input{width:100%;border:0;background:var(--bg);border-radius:20px;padding:9px 14px;outline:none}
+.scroll{flex:1;min-height:0;overflow-y:auto}
+.row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 14px;background:none;border:0;text-align:left;cursor:pointer}
+.row:hover,.row.active{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.avatar{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:20px;flex:none}
+.mid{flex:1;min-width:0}
+.name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prev{color:var(--muted);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.time{color:var(--muted);font-size:12px;align-self:flex-start;padding-top:4px}
+.hint{color:var(--muted);text-align:center;padding:28px 20px;font-size:14px}
+#msgs{padding:10px 10px 6px;display:flex;flex-direction:column;gap:4px}
+.bubble{max-width:80%;padding:7px 11px 5px;border-radius:14px;box-shadow:0 1px 1px rgba(0,0,0,.08)}
+.bubble.in{align-self:flex-start;background:var(--in);border-bottom-left-radius:4px}
+.bubble.out{align-self:flex-end;background:var(--out);border-bottom-right-radius:4px}
+.who{font-size:13px;font-weight:600;color:var(--accent)}
+.txt{white-space:pre-wrap;overflow-wrap:anywhere}
+.ts{font-size:11px;color:var(--muted);text-align:right;margin-top:1px}
+.bar{display:flex;gap:8px;padding:8px 10px;background:var(--panel);border-top:1px solid var(--line);flex:none}
+.bar input{flex:1;border:0;background:var(--bg);border-radius:20px;padding:10px 14px;outline:none}
+#send{width:42px;height:42px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:18px;cursor:pointer;flex:none}
+#empty{display:none;flex:1;align-items:center;justify-content:center;color:var(--muted)}
+#chat.idle header,#chat.idle #msgs,#chat.idle .bar{display:none}
+#chat.idle #empty{display:flex}
+.overlay{position:absolute;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:20px;z-index:5}
+.overlay.show{display:flex}
+.card{background:var(--panel);border-radius:16px;padding:20px;width:100%;max-width:340px;display:flex;flex-direction:column;gap:12px}
+.card h2{margin:0;font-size:18px}
+.card p{margin:0;color:var(--muted);font-size:14px}
+.card input{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;outline:none}
+.card .go{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:10px;cursor:pointer;font-weight:600}
+.card .cancel{background:none;border:0;color:var(--muted);cursor:pointer}
+.card input{width:100%}
+#chats{padding-bottom:56px}
+#secret{position:absolute;left:0;bottom:0;width:56px;height:56px;border:0;background:transparent;opacity:0;z-index:4}
+#profile{position:absolute;inset:0;z-index:4;background:var(--bg);display:flex;flex-direction:column}
+#profile[hidden]{display:none}
+.phead{text-align:center;padding:22px 16px 8px}
+.phead .avatar{width:96px;height:96px;font-size:40px;margin:0 auto 10px}
+.phead h2{margin:0;overflow-wrap:anywhere}
+.muted{color:var(--muted);overflow-wrap:anywhere}
+.stars{margin:10px 16px;background:var(--panel);border-radius:14px;padding:14px;font-weight:600;text-align:center}
+.nfts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 16px 64px}
+.nft{background:var(--panel);border-radius:14px;padding:12px 4px;text-align:center;font-size:36px}
+.nft small{display:block;font-size:12px;color:var(--muted)}
+.check{display:inline-flex;width:16px;height:16px;border-radius:50%;background:var(--accent);color:#fff;font-size:11px;align-items:center;justify-content:center;margin-left:4px;vertical-align:middle}
+.avatar{background-size:cover;background-position:center}
+#chat.ro .bar,#chat.ro #panel{display:none}
+#panel{display:flex;flex-wrap:wrap;background:var(--panel);max-height:130px;overflow-y:auto;flex:none}
+#panel[hidden]{display:none}
+#panel button{background:none;border:0;font-size:26px;padding:4px 7px}
+#setup{background:var(--bg);overflow-y:auto}
+.card select,.card input{border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:10px;padding:10px;width:100%;font:inherit}
+.nft{border:0;color:#fff;cursor:pointer}
+.nft small{color:#fff}
+.act{display:block;margin:8px auto;border:0;border-radius:10px;padding:10px 16px;background:var(--accent);color:#fff;cursor:pointer}
+#info{cursor:pointer;min-width:0}
+.stk{display:block;max-width:150px;border-radius:12px}
+#stick{display:flex;gap:8px;padding:8px;background:var(--panel);overflow-x:auto;flex:none}
+#stick[hidden],#chat.ro #stick,#chat.idle #stick{display:none}
+#stick button{border:0;background:none;padding:0;flex:none}
+#stick img{height:80px;border-radius:10px}
+.lim{display:inline-flex;align-items:center;justify-content:center;width:18px;height:20px;margin-left:5px;vertical-align:middle;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(135deg,#7b5cff,#2aabee,#2ee6a6);color:#fff;font:800 11px/1 sans-serif}
+@media (min-width:760px){
+  #app{grid-template-columns:340px minmax(0,1fr)}
+  .pane{position:static}
+  #list{border-right:1px solid var(--line)}
+  #chat{transform:none}
+  #back{display:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <section id="list" class="pane">
+    <header><h1>NextGram</h1><button id="newch" class="icon" aria-label="Создать канал">➕</button><button id="me" class="icon" aria-label="Профиль" title="Профиль">👤</button></header>
+    <div id="status" hidden></div>
+    <div class="search"><input id="q" type="search" placeholder="Поиск по чатам и сообщениям" autocomplete="off"></div>
+    <div id="chats" class="scroll"><div class="hint">Загрузка…</div></div>
+  </section>
+  <div id="profile" hidden>
+    <header><button id="pback" class="icon" aria-label="Назад">‹</button><h1>Профиль</h1><button id="pedit" class="icon" aria-label="Изменить">✎</button></header>
+    <div id="pbody" class="scroll"></div>
+  </div>
+  <button id="secret" tabindex="-1" aria-hidden="true"></button>
+  <section id="chat" class="pane idle">
+    <header>
+      <button id="back" class="icon" aria-label="Назад">‹</button>
+      <div id="info"><div id="title"></div><div id="sub"></div></div>
+    </header>
+    <div id="empty">Выбери чат, чтобы начать переписку</div>
+    <div id="msgs" class="scroll"></div>
+    <div id="panel" hidden></div>
+    <div id="stick" hidden></div>
+    <div class="bar">
+      <button id="stb" class="icon" aria-label="Стикеры">🖼️</button>
+      <button id="emo" class="icon" aria-label="Эмодзи">🙂</button>
+      <input id="text" placeholder="Сообщение" autocomplete="off" maxlength="2000">
+      <button id="send" aria-label="Отправить">➤</button>
+    </div>
+  </section>
+  <div id="chform" class="overlay"><div class="card"><h2>Новый канал</h2><input id="chName" maxlength="30" placeholder="Название"><input id="chBio" maxlength="100" placeholder="Описание"><button id="chGo" class="go">Создать</button><button id="chNo" class="cancel">Отмена</button></div></div>
+  <input id="file" type="file" accept="image/*" hidden>
+  <div id="auth" class="overlay" style="background:var(--bg)"><div class="card"><h2>Вход в NextGram</h2><input id="email" type="email" placeholder="Email" autocomplete="email"><input id="pass" type="password" placeholder="Пароль (от 6 символов)"><p id="authErr" role="alert"></p><button id="signIn" class="go">Войти</button><button id="signUp" class="cancel">Создать аккаунт</button></div></div>
+  <div id="setup" class="overlay">
+    <div class="card">
+      <h2 id="setupTitle">Регистрация</h2>
+      <p>Эти данные увидят другие участники.</p>
+      <input id="nameInput" maxlength="30" placeholder="Имя" autocomplete="off">
+      <input id="loginInput" maxlength="20" placeholder="Юзернейм (латиницей)" autocomplete="off" autocapitalize="none">
+      <input id="bioInput" maxlength="70" placeholder="О себе (необязательно)" autocomplete="off">
+      <select id="phoneInput" aria-label="Номер"></select>
+      <p id="setupErr" role="alert"></p>
+      <button id="nameGo" class="go">Готово</button>
+      <button id="nameCancel" class="cancel" hidden>Отмена</button>
+    </div>
+  </div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script>
+(function(){
+var $=function(s){return document.querySelector(s)};
+var app=$('#app'),listEl=$('#chats'),msgsEl=$('#msgs'),statusEl=$('#status'),chatEl=$('#chat');
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function clean(s){return String(s).replace(/[^A-Za-z0-9_-]/g,'-')}
+function hue(s){var h=0;s=String(s);for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%360;return h}
+function fmt(ts){return new Date(ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
+var db=null,uid=null,users={},msgs=[],cur=null,query='',stick=true,flashTimer=null;
+var NEWS={id:'ch_news',name:'NextGram News',channel:true,bio:'Официальный канал NextGram'};
+var channels=[],isOwner=false,view=null;
+var NFTS='🧸 Мишка,🌹 Роза,🎂 Торт,💎 Алмаз,🚀 Ракета,🏆 Кубок,🐸 Лягушка,👑 Корона,🔮 Шар,🦄 Единорог,🐉 Дракон,🎁 Подарок,🍀 Клевер,🔥 Огонь,⚡ Молния,🌙 Луна,🪐 Планета,🐱 Кот,🐶 Пёс,🦊 Лис,🐼 Панда,🦅 Орёл,🍓 Клубника,🍭 Леденец,🎸 Гитара,💍 Кольцо,🗝️ Ключ,⚔️ Мечи,🎃 Тыква,❄️ Снежинка,🌈 Радуга,👻 Призрак,🤖 Робот,🦋 Бабочка,🐙 Осьминог,🏰 Замок'.split(',').map(function(s){return s.split(' ')});
+function badge(id){var s=el('span'),u=users[id]||{};if(u.verified)s.appendChild(el('span','check','✓'));if(u.premium)s.appendChild(el('span','',' 🌟'));return s}
+function plane(){var s=el('span','lim','N');s.title='Лимитированный значок';return s}
+function avatar(id,name){
+  var a=el('div','avatar'),u=users[id]||{};
+  if(/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(u.avatar||''))a.style.backgroundImage='url('+u.avatar+')';
+  else{a.textContent=u.emoji||String(name).charAt(0).toUpperCase()||'?';a.style.background='hsl('+hue(id)+' 55% 48%)'}
+  return a;
+}
+var STICKERS=['data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCADcANwDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD30GpF61ADUimvUaPhoSJ1qZGqsGp4bFZtHXCdi2Hpyyc1VDU4NUOJ1RrF5HFP31TV6fvrNxOuNfQtbxSbxVQv70ofFLkK+sE7PUTOM0xnqItk1SiYVKxI7ZqFqC1MzzWiRyznca3SomqduahcVpE5KqIXNQM3NSSnFVXat4o4JS1HOeKqTVIz1C5yK2irE3uU5e9VHq5KOtVXFdcDCSK78g1xnim2aCZLyEHchycV2bkE9RVO7jjkjIkAK47061GNem6cuoUazo1FNHnV34xuPOijjRh2Nd5ps7T2Ucj8MRzXBatbwza5HFAowrc4r0C1Ty7eNMYwK/L86wlLCVVSpn1kKntYKdrXLCnmnUxOtPxXjAd0DipA1VlenB6/VnE+bjULIanBqrhqeGqWjaNQnDU4NUANODVLibRqllXp2+q4al3VHKdCrE5ek31Duo3UuUPasm30haot1RzTpFG0krqka8lmIAH1Jp8oOpcmJpu7muD8Q/FPwxoxZBe/bp1/5Z2Y8zn3b7o/OuF/4XtJ9vJOhD7D/d+0fvfrnGPw/Wi8UXHDV6ivGJ7tvqN2rhdB+KXhjWAim++w3Df8srsbOf8Ae+7+tdd56yRrJE6ujchlOQfxFXFJ7HJX9pT0mrBMc5qq5NSO2TSbciuiKsefORUd6ZvqWePgmqLkg10RSZnGZMxzVK9JWF2XqBUnmUyRgwwa1jFovmTPMrjXdRTVZI1UlQeBRd69fzDykhYMeOlauu2bWWoi7iTK5y3FbOnTabfRBgESXHINfL5rmOMwU2oq8WfQYfDYevTjNLVHOeHdIkWZrq65djnmuqWnzLBCD+8QD60iBXTchBHrXw2IrVK83Uqbs7GmugqnFLvpvSkrElnaK1Lv561V305Wr9dcT5NMuI9PD1UDY6U9X9ahxKUrFtWp4aqwcClaZUQs5CqOSzHAH41DRop9C0Gpd3qa4XXviZ4Z0fcjX4vLgf8ALK0HmHPoW+6PzrzjxD8bNSn3Lo1jBYx9pbg+a/5cKP1rKUoo9Ghg8RW2jZeZ7/JMkUbSSuqRqMszHAH1Jri9f+KHhjRyyG/F7Ov/ACysx5nPpu+6Pzr58+0eLPHdyVhXVdabPRAfKX+SLXbeH/gdrd2EfxBqFrpcHVo4B58o/HhR+ZrCVdLY9ejk6WtSX3D/ABD8b9TmDpo1lb2EfaWc+a/5cKP1rhxN4t8fXe2BNV1tyeiA+Uv48Itey2fhH4b+EFE16iancx8+Zeyedz/u8IPyqPW/jZZWcH2bw9aL5acKFQBR9BwB+tZOpKWx6dLC0qXwo57w18ANdvVWbxHqVppNv1MUH76X8Two/WuxX4QfDcW39n/2ndHUP+fz7Z8+fy2fhivJPEHxH8Ra0W868MMZ6Khzj+n5CuXF3dC488XM/nf89PMOfzqeST3ZtdI9U8S/s/65Zo03hzU7XVYOqxXH7mUj2blT+lefTDxd4DusXMWq6M2f4gTC348oa2PD/wASvEeilVjuzPGP4X4P6cfmK9K0L43Wd3F9n160UI4w4dQVb69QfxAovOIpRhNWkji9B+MepQhV1e0t76PvLCfKf8vun9K9D0L4l+HdV2p9s+xzH/lndDZz7N90/nUN54T+GnjFTPaRrpd0/Pm2Ugi5PqvKH8q47xB8C9at1aXw7qdpqsHURz/uZcex5U/mK2himtzzMRk2Hq6pWfkewPcpLEHiZXRujKcg/jVKQ5r5wm/4SnwPc7LqHU9HOcfOp8p/x5Q11Gi/Fe+jVV1W0hu07ywny3/Lof0rvo4un10PEr5DWp603zHsDHrUZaua0jx3oGqYVLv7NKf+WdyPL/Xp+tdGGDIGUhlPIYHIP416MJxls7nkVKFSk7Ti0Q3EaToVkGQa5278PgOz28jRk88V0rVR1SXybSRs9qKlGnUXvq4Uq1Sm/cdjznVxdpfpbx3DOc8813Okh4bGNGOTjnNcr4ftZNQ1eSYjdg16CbIRQ7mIz6V+YZ5WhKu4U1ZI+spufs0pasrUuaYWwaTJrxbAdSGp4bFVlf1p26v2NxPjyyHqprerQaLpF1qN0HaC2Te4jGWIzjj86eG5rnPiUc+Atb/69/8A2YVnUVoto1oRU6sYvZtHA6/8ab2QMmi2ENrH/wA9rk73/wC+RgD9a4g33irxzdeVAuqa0+f9XAhMa/lhRXXfs5+G9I8S+NtSj12whvorWzWaGOYZQPvAyR0PHrXq/jH4t6T4Smk0nR9OVXhGAkcYVB9AMAV40605Ox93QwNChrCJ5n4c+A/iW/Cya9d2mjWx5Mafv5sfQfKPzrtbXwL8OfBqCfUiNUuo+fMvZPNAPsgwg/HNea+Jvit4j1ncqTi2iP8ACpzx/L9K5zS9F8Q+Lbn/AIl9nf6k+eXAJRfqx+UfnUcre7Ou6Wx7Frfxn02xh+zaDZhkQYQKoCL9AMAfrXmviH4keINY3K9x5MJ/hX/OP0rs/DnwH1S52Sa/qEFih6w2486T8+FH616l4b+FXhbQyjx6aL24X/ltfHzTn1C/dH5Urwj5hqz5m0Xw34i8VTBtPsL2+z/y1YERj/gbfKPzr1Dwz8Bb2crJ4h1SG1Q9YbQeY/0LHCj8M19BxW4VVVQAq8BQMAfQVZSMAcCk6j6Byo83n+GvhXw14Z1C4stNWa8jgYrcXR81wfUZ4H4AV8mQsWMBJyTOv/oVfcfjM/8AFLaoP+mDV8NW/wB23/67L/6FSbbhL0KXxI9xuPCWi6taxma0WKYqP3sB2N+PY/iK4bxj4JbQLI30F4s9rvVNrptcE9OnB/SvVdMObaH/AHRWD8WBjwc//XxF/M1+dZTmuLp4uFBTbi3az1Pq8xwVB0ZVOXVI8agmlt3320kkbryWRiCB+FdV4f8AiLr2jlQlyZYx1DHBP9P0qn8Of+RuUH7pgIIPf5hXp2qeDdE1Qs8loLeY/wDLS2Ow/iOh/Kvrsfn1HA4n2FaLtbdf5Hh4bLKmIo+1pv5FrQ/jRY3kP2bXbRTG3ysrqCp+oOVP6VcuvBnwz8ZRmWxxpF2/Ils3EQJ91OUP4V4j4u0ZNA1mSxWczqqLIHK7Tg9iKppHqGnwx3kS3MEMg3JMoIRh9elepTq0qsI1IS0lt5nDKE4ScZLVbnpHiL4DeJLNWm8P3tnrNp1CMfJmI/H5T+YrgHuPEvgy68m7j1PSGBx5c6ERt9M/Kfwro/DfxP8AEGisn78zRD+HO3P4dP0r17wh8XNN8UzxaRrWnxyNOduySIMG+oOQf0rdSnDVGMoQqK0lc8o0f4pXShV1WzinXvLAdjfl0P6V2eo6nDqfhtL60DiCZdy7xhuuOR+Fcz+0V4Z0bwz4r0ldB0+KxS7tpJZkiyFZgwAIXoPwroPBUCXPgXS45BwYz/6Ea9XBVqla8ZPofN5tg6GFUasFbUytE1+DTLB/Kj3THvXRaNf3GoWhnlyAe1ZuraPbWljI0acmr/hzA0ZcV8jn2WxwcOfrJnThcYsTCXKti/mkL1EGpCa+WsWdRupd9QBqdmv2ex8dclD81z/xGb/ihdaHrb/1FbYNc98Qz/xROs5/59z/ADFZVY+4zbCv9/D1X5nL/srNs8b66f8AqHL/AOjRXJfFY7/HN+fp/Wup/ZeOPGWunv8A2en/AKNFcr8T+fGt8fp/Wvno/Gfor2PbPhR8OfDDeFtI1e705b2+uoFmY3R3opP91On5g161BbJFCscMaxxLwqIoVR9AOK5P4Uf8k+8O/wDXkn9a3/FOrHQvD13qKxiQwLv2HvWcm2ykaaxe1ZereINI0iNnvr2JNo5AOSP8Pxr5m8SfGbxHrYK2ASxtm5BY7mx9Bx+ea8+v7m71KTzNTvJ7tvSRvlH0XpVKm2JyR9E+J/jxpFkzQ6NC15KOMp83/wBb9TXo3w31ufxJ4J0zV7tNk10jOy56fOwA/IV8VKirwoAHoK+wfgfx8KfD/wD1xb/0Y1E4KKBO5r+M2/4pzUR/0yNfD0HH2f8A67r/AOhV9t+NG/4kF+P+mRr4ki/5d/8Aruv/AKFU/Yl6FL4l6n0bo/NvF/uisb4uL/xRbn/p4i/ma2dF5tof90Vk/F0f8URJ/wBfEX86/Kst/wCRjS/xL8z7LMH/ALPL0PLPAJx4rUj/AJ4/+zCvcrfk14V4FP8AxVC/9cf/AGYV7vaDNerxZpjPkjnyX/dfmzxj4tgjxdcf9e8f8jXofw7xJ4NsEcBkaJQVIyCMDtXn3xdH/FX3P/XvH/I133w1OfCliP8Apmv8hXTm3/IowzXl+Rz5frjK1/61Kfjnwho66Hf6lb232a4gjMg8k7VY57r0/LFcN8MyR450vH98/wAq9a8dD/iitY/69z/MV5H8NuPG+mH/AGz/ACr1eFcRUr4WftJN2el/Q4M3pwhWXKraHf8A7VZ3eK/Dp/6cpf8A0MVc8AH/AIo3S/8Arkf/AEI1nftStnxP4c/685v/AEYKv+Av+RP0v/rkf/QjX3OU/G/Q+J4jdqEfX9DT1qPzbGQe1Y/hq5H2Z4T1U10My+YjIe4rjELaZrDbs+W5/CufiTCOvh+aPQ8nJ6yUnTfU6YnFRluaUsHAZTkHmmNjPNfmtuh7rR0+aM0yjNftFj4skzXP/EE58FawP+mB/mK3c1z/AMQD/wAUXrH/AFwP8xWdVe4/Q2w38eHqvzOY/Zf/AORy13/sHr/6NFct8Tjnxnffh/Wup/Zi/wCRy1z/ALBy/wDo0VynxKP/ABWV8fp/Wvm4/Gfo72Ppr4UH/i33h3/ryT+tXPief+KB1b/rkf5VR+FR/wCLf+HR/wBOSf1q78ThnwFqw/6ZH+VYvcpHxfaD/Rov90VNUVr/AMe0X+6KmrrRmJ3r6/8Agmyp8J/D7OwVfIbJJwPvtXyCa3V8ZeIk0S10i3v1tbG2j8tBCmGIyTyT357VFSLlsOLsfTXjzxBpVvpV5DLfQK7IQMuMZ+vSvj2Hpb9/368/8CqxMrXEnmXUstxIeS0rlj+tNcAPAAMASp/6EKzlDlhL0Li7yR9D6Lj7ND/uisn4vn/iiH/6+Iv5mtXR/wDj2h/3RWN8XTnwS/8A18RfzNfk+Xf8jGl/iX5n2eYr/Z5eh5Z4FP8AxVK/9cf/AGYV75ZDivBPAY/4qpP+uP8A7MK9+tBXp8W/758kc2T/AO6fM8U+MHHjG5/694//AEE13PwzP/FL2I/2F/kK4f4w/wDI43J/6d4/5Gu2+GXPhmy/3B/6CK7M2/5E+G9F+Rhlv++VTb8eH/iidY/64H+YryL4c/8AI56af9o/yr1zx3/yJer/APXA/wAxXkXw7OPGenf7x/lXdwf/ALrU/wAX6I486/jR9P1O6/ah/wCRm8O/9ec3/owVo+Av+RQ0v/rkf/QjWd+1Ac+JfDn/AF5zf+jBWh4D/wCRP0v/AK5H/wBCNff5V8T9D4biT+BH1/Q3zXO+KVh8gnI8zt610L5CmuJ1GXztYKTkhAa7sxrqjh5SaufN5fSdWsrPYvaE8v2Mebn2rQMnNY1zem2GEXKdsVSbW8HkV+T1b1JuVj6xs7zQ9RTUYcr1HWtQocdKyPD2lDTIyN2Sa3Nwr9bpynyrn3PlK0afO+TYgINc/wCP8/8ACF6v/wBcD/MV0/BrnviCv/FFawR/zwP8xRVl7j9Aw9P99B+aOR/ZmOPF2un/AKh6f+jRXJfERs+ML/8A3v8AGur/AGauPFGv/wDXgn/o0VyPxAP/ABVl8f8Aa/xr5yPxn6G9j6g+F42+BPD/AP15R/yq78Sz/wAUHqx/6ZH+VUvhj/yIfh//AK8Yv5Vb+JZ/4oPVh/0yP8jWT3LR8YWh/wBGi/3RUwqCz/49ov8AdFT5rqMhaSjOaM0CFqKT/Wwf9dU/9CFSZqN/9db/APXVP/QhUVfgfoXT+JH0HpB/0aH/AHRWJ8W2/wCKMcf9PEX8zW1pP/HrF7qKwfi2SPBrf9fEX8zX5Jlv/Ixpf4l+Z9xmC/2afoeb+AefFSf9cv8A2YV79bcCvn/4ff8AI1r/ANcf/Z1r6Ah6V6XFv++/JHHlH+6/M8S+MBz4wuf+veP+Rrtvhmf+Kas/9xf5CuG+Lv8AyOFz/wBe8f8AI13fwzX/AIpiz/3F/wDQRXZm3/Inw/ovyMMu/wB9qmx48/5EvV/+uB/mK8i+Hp/4rHT/APeNeuePDjwXq4/6YH+YryD4fE/8Jhp/+8a7uEP90qf4v0Rx51/Gj6fqd7+0+f8AipPDn/XnN/6MFaXgL/kT9L/65f8AsxrL/acOfEXh3/rzm/8ARgrU8Bf8idpf/XI/+hGvvsq+J+h8NxH/AAY+v6G/WLrGireEunEnatulr2ZwjUXLLY+QhUlTlzRPPLyxvrUEOpdaxpGjDnzFIb0r1K/kjit2eQAqBXmGpzC4vJJIk+U18xmWU4SD5m7XPewWMq1tGj2OMkqD60/JpI12rilIr6Q8YN5zWF4+YnwXrGf+fc/zFbmKwvH3/Il6x/17n+YqKvwM2wzftoeqOT/Zr58Ua8P+nBP/AEaK5Hx/z4tvx/tf1Ndd+zRz4q1//rwT/wBGiuQ+IXHi+++v+NfNx+M/RXsfUfwy/wCRD8P/APXlF/KrHxL/AORC1f8A64n+VV/hiP8AigvDx/6cYv5Va+Jgx4A1j/ri38jWL
